@@ -1,0 +1,23 @@
+# Azure Pipelines. Copy to azure-pipelines.yml in the project root,
+# then create a pipeline from it in Azure DevOps (Pipelines > New pipeline > Existing YAML file).
+# Runs scripts/check.sh on a clean machine for each push to main and each pull request.
+trigger:
+  branches:
+    include: [main]
+pr:
+  branches:
+    include: ['*']
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+  - script: python -m pip install uv
+    displayName: Install uv
+  - script: uv sync --locked
+    displayName: Install dependencies (fails if uv.lock is out of date)
+  - script: scripts/check.sh
+    displayName: Run all checks

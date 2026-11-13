@@ -1,0 +1,35 @@
+# <Project name>
+
+<Two or three lines: what this project is and who uses it.>
+
+## Principles
+Non-negotiable. Every PRD, slice and review is checked against these.
+- Every behaviour change ships with a test that failed before the change.
+- The simplest design that meets the PRD. No speculative abstractions.
+- No new dependency without a record in docs/decisions/.
+- Secrets come from environment variables. Never read, print or commit .env files.
+- Never test against production data. Use fixtures in tests/fixtures/.
+- When a decision is unclear or irreversible, stop and ask. Explain the trade-off.
+
+## Commands
+- Install: uv sync
+- Format: uv run ruff format
+- Lint: uv run ruff check --fix
+- Type check: uv run pyright
+- Test: uv run pytest
+- All checks (what CI runs): scripts/check.sh
+
+## How we work
+- PRDs live in docs/prd/. Issues live in issues/; finished issues move to issues/done/.
+- Work on one issue per session. Read the issue and its PRD before starting.
+- Build with test-driven development: failing test, code to pass it, tidy up.
+- Run scripts/check.sh before committing. One commit per issue.
+  Commit message: what changed, why, and any decision made.
+- Never push, merge or change branch protection. The developer does that.
+- Issues tagged HITL need the developer. Do not start them unattended.
+
+## Structure
+<Main folders and what lives in each.>
+
+## Gotchas
+<Lessons learned. Added in Phase 6.>

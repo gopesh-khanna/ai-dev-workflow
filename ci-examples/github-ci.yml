@@ -1,0 +1,16 @@
+# GitHub Actions. Copy to .github/workflows/ci.yml in the project.
+# Runs scripts/check.sh on a clean machine for each push to main and each pull request.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6   # check for a newer major version at setup
+      - run: uv sync --locked          # fails if uv.lock is out of date
+      - run: scripts/check.sh
