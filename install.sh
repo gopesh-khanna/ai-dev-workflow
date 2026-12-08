@@ -2,10 +2,10 @@
 # Installs the AI-assisted development workflow kit into a project.
 #
 # Usage:
-#   install.sh [TARGET_DIR] [--agent claude|none] [--dry-run]
+#   install.sh [TARGET_DIR] [--agent claude|codex|none] [--dry-run]
 #
 #   TARGET_DIR   Project folder. Created if missing. Default: current folder.
-#   --agent      Agent adapter to install. Default: claude. "none" = core only.
+#   --agent      Agent adapter to install: claude or codex. Default: claude. "none" = core only.
 #   --dry-run    Show what would be copied or skipped; change nothing.
 #
 # Behaviour:
@@ -105,4 +105,5 @@ Next steps (see README.md, Phase 0):
   3. Fill in AGENTS.md, starting with the Principles section.
   4. Copy the CI example for your platform from the kit's ci-examples/ folder.
   5. Add a remote (GitHub or Azure DevOps), push, and protect the main branch.
+  6. Codex only: trust the project when Codex asks, then review and trust the hooks with /hooks.
 EOF

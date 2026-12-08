@@ -1,0 +1,23 @@
+# Command rules for Codex (Starlark). When several rules match, the strictest wins:
+# forbidden > prompt > allow. Test a rule with:
+#   codex execpolicy check --pretty --rules .codex/rules/default.rules -- git push
+# The command guard hook (scripts/agent-hooks/block-dangerous.sh) is a second check.
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "The developer pushes. Commit locally and stop.",
+    match = [["git", "push"], ["git", "push", "origin", "main"]],
+)
+
+prefix_rule(
+    pattern = [["curl", "wget"]],
+    decision = "forbidden",
+    justification = "No internet from agent commands. Ask the developer to fetch what is needed.",
+)
+
+prefix_rule(
+    pattern = ["git", ["reset", "clean", "rebase"]],
+    decision = "prompt",
+    justification = "This can discard work or rewrite history. The developer approves each use.",
+)

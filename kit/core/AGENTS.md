@@ -26,7 +26,8 @@ Non-negotiable. Every PRD, slice and review is checked against these.
 - Run scripts/check.sh before committing. One commit per issue.
   Commit message: what changed, why, and any decision made.
 - Never push, merge or change branch protection. The developer does that.
-- Issues tagged HITL need the developer. Do not start them unattended.
+- Use the explorer subagent when a task needs many files read; work from its summary.
+- Use the reviewer subagent when the developer asks for a review. Report its findings unchanged.
 
 ## Structure
 <Main folders and what lives in each.>
