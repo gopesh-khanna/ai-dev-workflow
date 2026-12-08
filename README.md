@@ -182,7 +182,7 @@ The same three scripts serve both agents. Both send the pending command as `tool
 
 ### Permissions (Codex)
 
-- **Sandbox:** `workspace-write`. The agent edits files inside the project only. Codex keeps `.git` and `.codex` read-only to the agent, so it cannot change its own settings, rules or hooks.
+- **Sandbox:** `workspace-write`. The agent edits files inside the project only. The sandbox keeps `.git`, `.codex` and `.agents` read-only, so the agent cannot change its own settings, rules, hooks or skills, and each commit asks the developer for approval.
 - **Network:** off for agent commands. The developer installs packages (`uv sync`).
 - **Approvals:** `on-request`. Anything that needs to leave the sandbox asks the developer first.
 - **Command rules:** `git push`, `curl` and `wget` are forbidden; `git reset`, `git clean` and `git rebase` prompt every time. Test a rule with `codex execpolicy check`.
@@ -195,10 +195,12 @@ Both subagents are defined in each adapter, so every project has the same two wh
 
 | Agent | Used in | Why | Defined in |
 | --- | --- | --- | --- |
-| Explorer | Phase 1, and whenever a lot of code must be read | Reads widely and returns a summary, keeping the main session's context clean. Read-only | `.claude/agents/explorer.md`, `.codex/agents/explorer.toml` |
-| Reviewer | Phase 5 | Fresh context and read-only tools. It never saw the reasoning behind the code, so it judges the change only against the PRD and `AGENTS.md` | `.claude/agents/reviewer.md`, `.codex/agents/reviewer.toml` |
+| Explorer | Phase 1, and whenever a lot of code must be read | Reads widely and returns a summary, keeping the main session's context clean | `.claude/agents/explorer.md`, `.codex/agents/explorer.toml` |
+| Reviewer | Phase 5 | Fresh context; instructed never to edit. It never saw the reasoning behind the code, so it judges the change only against the PRD and `AGENTS.md` | `.claude/agents/reviewer.md`, `.codex/agents/reviewer.toml` |
 
 The two definitions of each subagent carry the same instructions. When changing one, change the other in the kit. For a more independent review, set the reviewer to a different model from the one that writes the code (the `model` setting in either file).
+
+Claude Code enforces each subagent's tool list, so neither can edit files. Codex subagents inherit the main session's sandbox, approvals and model provider, and a custom agent file can change only the model and reasoning effort; there, the instructions forbid edits, and any change would show in the diff at review.
 
 ## The phases
 
@@ -398,6 +400,7 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 | Date | Change | Why |
 | --- | --- | --- |
 | 8 Dec 2026 | Codex adapter: sandbox and approvals, command rules, hook registration, explorer and reviewer subagents. Edit check reads Codex patches | First project on Codex |
+| 8 Dec 2026 | `AGENTS.md` template gains an Approved documents section | Projects with design documents need Codex to find them |
 | 8 Dec 2026 | Explorer and reviewer defined in every adapter, with full instructions in each; `docs/agents/` removed | Each agent expects subagents in its own location and format |
 | 8 Dec 2026 | Unattended (AFK) work removed: `afk-once.sh`, HITL/AFK slice tags and all references | Every slice is run and watched by the developer; simpler |
 | 13 Nov 2026 | Kit repository with `install.sh`, `scripts/check.sh` and CI examples for GitHub and Azure DevOps | Install locally, push to any git host |

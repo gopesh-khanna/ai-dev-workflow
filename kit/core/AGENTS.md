@@ -29,6 +29,9 @@ Non-negotiable. Every PRD, slice and review is checked against these.
 - Use the explorer subagent when a task needs many files read; work from its summary.
 - Use the reviewer subagent when the developer asks for a review. Report its findings unchanged.
 
+## Approved documents
+<Documents the agent must follow, one line each: path and what it covers. Remove this section if there are none.>
+
 ## Structure
 <Main folders and what lives in each.>
 

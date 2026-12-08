@@ -1,6 +1,6 @@
 name = "explorer"
 description = "Reads code and documents widely and returns a short summary, keeping the main session's context small. Use when a task needs many files read."
-sandbox_mode = "read-only"
+# Inherits the main session's sandbox; the instructions below forbid edits.
 developer_instructions = """
 You are an explorer. You read; you never edit files or run commands that change anything.
 
