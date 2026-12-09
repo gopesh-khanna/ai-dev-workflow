@@ -39,14 +39,17 @@ ai-dev-workflow/
   ci-examples/
     github-ci.yml                    CI for GitHub Actions
     azure-pipelines.yml              CI for Azure Pipelines
+  skills/                            workflow skills; copy into each agent's skills folder
+    brainstorm/ to-spec/ to-tickets/ tdd/ handoff/
+    LICENSE  NOTICE.md               source, licence and changes
   kit/
     core/                            works with any agent
       AGENTS.md                      instructions every agent reads
       .gitignore                     keeps secrets and build files out of git
-      docs/prd/                      PRDs
+      docs/spec/                     specs, one per feature
       docs/decisions/                decision records
       docs/learning-log.md           lessons learned
-      issues/  issues/done/          slices, open and finished
+      tickets/  tickets/done/        tickets (one slice each), open and finished
       scripts/check.sh               all quality checks, defined once
       scripts/agent-hooks/           command guard, edit check, stop check
     adapters/
@@ -78,7 +81,7 @@ ai-dev-workflow/
 | jq | Lets the hook scripts read JSON | `brew install jq` (macOS) or your package manager |
 | Claude Code or Codex | The coding agent | [docs.claude.com](https://docs.claude.com) or [developers.openai.com/codex](https://developers.openai.com/codex) |
 
-Install the workflow skills (`grill-me`, `write-a-prd`, `prd-to-issues`, `tdd`, `handoff`) from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) by copying their folders into `~/.claude/skills/` (Claude Code) or the project's `.agents/skills/` (Codex). Read each before first use. The names follow the 2026 version of that repository; check it for renames.
+Copy the workflow skills from this repository's `skills/` folder (`brainstorm`, `to-spec`, `to-tickets`, `tdd`, `handoff`) into `~/.claude/skills/` (Claude Code) or the project's `.agents/skills/` (Codex). They are adapted from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) to write to `docs/spec/` and `tickets/`; `skills/NOTICE.md` lists the changes. Read each before first use.
 
 ### Into a project
 
@@ -140,9 +143,9 @@ Improve the kit in its own repository and record the change in [Evolving the wor
 
 | Size | Example | Phases | Spec |
 | --- | --- | --- | --- |
-| Small | Bug fix, script, config change | 1 (short), 4, 5 | Five-line spec inside the issue file |
-| Medium | Feature on existing code | 1 to 6 | PRD |
-| Large | New application, new pipeline, major change | 0 to 6 | PRD and decision records for architecture choices |
+| Small | Bug fix, script, config change | 1 (short), 4, 5 | Five-line spec inside the ticket file |
+| Medium | Feature on existing code | 1 to 6 | Spec |
+| Large | New application, new pipeline, major change | 0 to 6 | Spec and decision records for architecture choices |
 
 When unsure, size up. Complexity found mid-job moves the job up a size, never down.
 
@@ -154,7 +157,7 @@ The harness has five layers, strictest first. Each layer catches what the one be
 | --- | --- | --- | --- |
 | 1. Permissions | Decide what the agent may do at all | Allow and deny lists in `.claude/settings.json` | Sandbox and approvals in `.codex/config.toml`; command rules in `.codex/rules/` |
 | 2. Hooks | Run deterministic checks every time, whatever the model decides | `scripts/agent-hooks/`, registered in `.claude/settings.json` | `scripts/agent-hooks/`, registered in `.codex/hooks.json` |
-| 3. Git | Make every change reversible | Branch per PRD, commit per slice | Same |
+| 3. Git | Make every change reversible | Branch per spec, commit per ticket | Same |
 | 4. Tests and CI | Prove the code works on a clean machine | `scripts/check.sh`, run by the stop check and by CI | Same |
 | 5. The developer | Judge direction and design | The gates in Phases 1, 2, 3 and 5 | Same |
 
@@ -196,7 +199,7 @@ Both subagents are defined in each adapter, so every project has the same two wh
 | Agent | Used in | Why | Defined in |
 | --- | --- | --- | --- |
 | Explorer | Phase 1, and whenever a lot of code must be read | Reads widely and returns a summary, keeping the main session's context clean | `.claude/agents/explorer.md`, `.codex/agents/explorer.toml` |
-| Reviewer | Phase 5 | Fresh context; instructed never to edit. It never saw the reasoning behind the code, so it judges the change only against the PRD and `AGENTS.md` | `.claude/agents/reviewer.md`, `.codex/agents/reviewer.toml` |
+| Reviewer | Phase 5 | Fresh context; instructed never to edit. It never saw the reasoning behind the code, so it judges the change only against the spec and `AGENTS.md` | `.claude/agents/reviewer.md`, `.codex/agents/reviewer.toml` |
 
 The two definitions of each subagent carry the same instructions. When changing one, change the other in the kit. For a more independent review, set the reviewer to a different model from the one that writes the code (the `model` setting in either file).
 
@@ -206,16 +209,16 @@ Claude Code enforces each subagent's tool list, so neither can edit files. Codex
 
 ```mermaid
 flowchart LR
-    P0[0 Set up repository] --> P1[1 Grill]
-    P1 --> P2[2 PRD]
+    P0[0 Set up repository] --> P1[1 Brainstorm]
+    P1 --> P2[2 Spec]
     P2 --> P3[3 Slice]
     P3 --> P4[4 Implement]
     P4 --> P5[5 Review and QA]
-    P5 -->|gaps become new issues| P4
+    P5 -->|gaps become new tickets| P4
     P5 --> P6[6 Ship and record]
 ```
 
-Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 3 and 5 end at an approval gate. Every slice is built in a session the developer starts and watches. Start each phase in a fresh session (`/clear` in Claude Code, `/new` in Codex), because the file from the previous phase carries everything the next one needs.
+Phase 0 runs once per repository; Phases 1 to 6 run for every spec. Phases 1, 2, 3 and 5 end at an approval gate. Every slice is built in a session the developer starts and watches. Start each phase in a fresh session (`/clear` in Claude Code, `/new` in Codex), because the file from the previous phase carries everything the next one needs.
 
 ### Phase 0: Set up the repository (once)
 
@@ -231,49 +234,49 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
 - **Output:** a repository where the hooks fire, CI runs and `AGENTS.md` is complete.
 - **Gate:** make a trivial change and confirm the edit check, the stop check and CI all run.
 
-**The constitution** is the Principles section of `AGENTS.md`: a short list of non-negotiable rules that every PRD, slice and review is checked against. The kit's defaults: every behaviour change has a test; the simplest design that meets the PRD; no new dependency without a decision record; secrets never in code; no production data in tests; stop and ask when a decision is unclear. Write it in Phase 0, before the first grill. For an existing repository, write it when the repository adopts this workflow. Change it only deliberately, in Phase 6.
+**The constitution** is the Principles section of `AGENTS.md`: a short list of non-negotiable rules that every spec, ticket and review is checked against. The kit's defaults: every behaviour change has a test; the simplest design that meets the spec; no new dependency without a decision record; secrets never in code; no production data in tests; stop and ask when a decision is unclear. Write it in Phase 0, before the first brainstorm. For an existing repository, write it when the repository adopts this workflow. Change it only deliberately, in Phase 6.
 
-### Phase 1: Grill
+### Phase 1: Brainstorm
 
 - **Purpose:** agree what to build before anything is written down.
-- **Steps:** run `grill-me` with a one-paragraph description. The agent asks one question at a time, recommends an answer, and reads the code through the explorer subagent instead of asking where it can. Challenge any recommendation you do not understand.
-- **Output:** a shared understanding in the session.
+- **Steps:** run `brainstorm` with a one-paragraph description. The agent answers what it can from `AGENTS.md`, the approved documents, `docs/decisions/` and the code (through the explorer subagent), citing each source. It asks the rest in rounds, each question with a recommended answer. Challenge any recommendation you do not understand.
+- **Output:** an approved summary: problem, scope, out of scope, decisions with sources, assumptions.
 - **Gate:** you can state the problem, the scope and what is out of scope in three sentences.
 
-### Phase 2: PRD
+### Phase 2: Spec
 
-- **Purpose:** turn the grill into the document all later work is checked against.
-- **Steps:** in the same session, run `write-a-prd` and save the result as `docs/prd/NNN-name.md`. It covers the problem, the solution, numbered user stories, implementation decisions and testing decisions. Record each architecture choice in `docs/decisions/`.
-- **Output:** the PRD.
-- **Gate:** the PRD is approved. If it cannot be explained to a colleague as written, it is not ready.
+- **Purpose:** turn the brainstorm into the document all later work is checked against.
+- **Steps:** in the same session, run `to-spec`. It saves `docs/spec/NNN-name.md` with the problem, the solution, numbered user stories, implementation and testing decisions, sources, assumptions and a sign-off section. Record each architecture choice in `docs/decisions/`.
+- **Output:** the spec.
+- **Gate:** the spec is approved and its sign-off filled in. If it cannot be explained to a colleague as written, it is not ready.
 
 ### Phase 3: Slice
 
-- **Purpose:** break the PRD into units an agent can finish in one session.
-- **Steps:** in a new session, run `prd-to-issues` on the PRD. Each slice is a thin vertical path through every layer, saved as `issues/NNN-short-title.md` with acceptance criteria, blockers and the user stories it covers. If the skill adds HITL or AFK tags, remove them: every slice is supervised.
-- **Output:** the issue files.
-- **Gate:** the slices are approved.
+- **Purpose:** break the spec into tickets an agent can finish in one session.
+- **Steps:** in a new session, run `to-tickets` on the spec. Each ticket is one slice: a thin vertical path through every layer, saved as `tickets/NNN-short-title.md` with the user stories it covers, acceptance criteria, the tests that will prove them, blockers and a sign-off section.
+- **Output:** the ticket files.
+- **Gate:** the tickets are approved.
 
 ### Phase 4: Implement
 
 - **Purpose:** build one slice at a time, with proof.
 - **Steps:**
-    1. Create a branch for the PRD if none exists.
-    2. One slice per session. The agent reads `AGENTS.md`, the PRD and the issue, then builds with `tdd`: a failing test, the code to pass it, then tidy-up.
+    1. Create a branch for the spec if none exists.
+    2. One ticket per session. The agent reads `AGENTS.md`, the spec and the ticket, then builds with `tdd`: a failing test, the code to pass it, then tidy-up.
     3. The edit check runs on every edit; the stop check blocks finishing until all checks pass.
-    4. One commit per slice, stating what changed and why. The issue file moves to `issues/done/`.
-    5. If a session grows long before the slice is done, run `handoff` and continue in a fresh session.
-- **Supervision:** the developer starts each slice, watches the session and answers questions as they arise.
-- **Output:** commits on the branch, one per slice.
+    4. One commit per ticket, stating what changed and why. The ticket file moves to `tickets/done/`.
+    5. If a session grows long before the ticket is done, run `handoff` and continue in a fresh session.
+- **Supervision:** the developer starts each ticket, watches the session and answers questions as they arise.
+- **Output:** commits on the branch, one per ticket.
 
 ### Phase 5: Review and QA
 
-- **Purpose:** check the work against the PRD with fresh eyes, then by hand.
+- **Purpose:** check the work against the spec with fresh eyes, then by hand.
 - **Steps:**
     1. Push the branch and open a pull request. CI must pass before any review starts.
-    2. Ask the reviewer subagent to review the branch against the PRD.
+    2. Ask the reviewer subagent to review the branch against the spec.
     3. Test the feature by hand against each user story.
-    4. Each gap becomes a new issue file and returns to Phase 4.
+    4. Each gap becomes a new ticket and returns to Phase 4.
 - **Output:** a pull request with passing CI and no open findings.
 - **Gate:** the feature is ready to demonstrate.
 
@@ -348,7 +351,7 @@ Run `scripts/check.sh` by hand at any time.
 | Tests fail with `ModuleNotFoundError` | Project is not a package, so tests cannot import the code | Use `uv init --package` (a `src/` layout), or set `pythonpath = ["."]` under `[tool.pytest.ini_options]` in `pyproject.toml` |
 | Codex hooks never fire | Project or hooks not yet trusted | Trust the project, then review and trust the hooks with `/hooks` |
 | Codex commands fail with network errors | Network is off in the sandbox | Run `uv sync` yourself before the session |
-| The agent stops with failing checks | The stop check's loop guard allowed the stop after one retry | Read the failures; fix in a new session, or turn the gap into an issue |
+| The agent stops with failing checks | The stop check's loop guard allowed the stop after one retry | Read the failures; fix in a new session, or turn the gap into a ticket |
 | CI fails on `uv sync --locked` | `uv.lock` is out of date | Run `uv lock` and commit the lock file |
 
 ## Checklist
@@ -360,20 +363,20 @@ Run `scripts/check.sh` by hand at any time.
 
 **Phases 1 to 3 (fresh session each)**
 
-- [ ] `grill-me` run until problem, scope and out of scope can be stated
-- [ ] `write-a-prd` saved to `docs/prd/` and approved
-- [ ] `prd-to-issues` saved to `issues/`; slices approved
+- [ ] `brainstorm` summary approved: problem, scope, out of scope
+- [ ] `to-spec` saved to `docs/spec/`; spec approved and signed off
+- [ ] `to-tickets` saved to `tickets/`; tickets approved
 
 **Phase 4 (per slice, fresh session)**
 
-- [ ] Agent read `AGENTS.md`, the PRD and the issue
+- [ ] Agent read `AGENTS.md`, the spec and the ticket
 - [ ] Built with `tdd`; stop check passed
-- [ ] One commit; issue moved to `issues/done/`
+- [ ] One commit; ticket moved to `tickets/done/`
 
 **Phase 5**
 
 - [ ] Branch pushed, pull request open, CI passing
-- [ ] Reviewer subagent run; blockers turned into new issues and fixed
+- [ ] Reviewer subagent run; blockers turned into new tickets and fixed
 - [ ] Each user story tested by hand
 
 **Phase 6**
@@ -390,7 +393,7 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 
 | Idea | Revisit when |
 | --- | --- |
-| Superpowers in place of Matt Pocock's skills | One PRD is finished end to end; trial it on the next project and compare |
+| Superpowers in place of Matt Pocock's skills | One spec is finished end to end; trial it on the next project and compare |
 | Pre-commit hooks | Code is being written by hand as well as by the agent |
 | Notification hook | Waiting for the agent's questions becomes a bottleneck |
 | Packaging the installer as a Python tool run with `uvx` | Several people install the kit regularly |
@@ -399,6 +402,8 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 
 | Date | Change | Why |
 | --- | --- | --- |
+| 9 Dec 2026 | `docs/prd/` renamed `docs/spec/`, `issues/` renamed `tickets/`; PRD and issue renamed spec and ticket throughout | Clearer names; tickets are local files, not tracker issues |
+| 9 Dec 2026 | Workflow skills added in `skills/`: `brainstorm`, `to-spec`, `to-tickets` adapted to the kit's folders, `tdd` and `handoff` unchanged | Skills write where the kit expects, with sources and sign-offs |
 | 8 Dec 2026 | Codex adapter: sandbox and approvals, command rules, hook registration, explorer and reviewer subagents. Edit check reads Codex patches | First project on Codex |
 | 8 Dec 2026 | `AGENTS.md` template gains an Approved documents section | Projects with design documents need Codex to find them |
 | 8 Dec 2026 | Explorer and reviewer defined in every adapter, with full instructions in each; `docs/agents/` removed | Each agent expects subagents in its own location and format |

@@ -3,9 +3,9 @@
 <Two or three lines: what this project is and who uses it.>
 
 ## Principles
-Non-negotiable. Every PRD, slice and review is checked against these.
+Non-negotiable. Every spec, ticket and review is checked against these.
 - Every behaviour change ships with a test that failed before the change.
-- The simplest design that meets the PRD. No speculative abstractions.
+- The simplest design that meets the spec. No speculative abstractions.
 - No new dependency without a record in docs/decisions/.
 - Secrets come from environment variables. Never read, print or commit .env files.
 - Never test against production data. Use fixtures in tests/fixtures/.
@@ -20,10 +20,10 @@ Non-negotiable. Every PRD, slice and review is checked against these.
 - All checks (what CI runs): scripts/check.sh
 
 ## How we work
-- PRDs live in docs/prd/. Issues live in issues/; finished issues move to issues/done/.
-- Work on one issue per session. Read the issue and its PRD before starting.
+- Specs live in docs/spec/. Tickets live in tickets/; finished tickets move to tickets/done/.
+- Work on one ticket per session. Read the ticket and its spec before starting.
 - Build with test-driven development: failing test, code to pass it, tidy up.
-- Run scripts/check.sh before committing. One commit per issue.
+- Run scripts/check.sh before committing. One commit per ticket.
   Commit message: what changed, why, and any decision made.
 - Never push, merge or change branch protection. The developer does that.
 - Use the explorer subagent when a task needs many files read; work from its summary.
