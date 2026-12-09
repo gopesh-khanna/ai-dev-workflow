@@ -1,0 +1,5 @@
+interface:
+  display_name: "Brainstorm"
+  short_description: "Agree a feature's scope, answering from the approved documents first"
+policy:
+  allow_implicit_invocation: false
