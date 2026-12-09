@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Command guard: runs before every shell command the agent issues.
-# The agent passes the pending command as JSON on stdin, e.g.
+# Claude Code and Codex both pass the pending command as JSON on stdin, e.g.
 #   {"tool_input": {"command": "rm -rf build"}}
 # Exit code 2 blocks the command; text on stderr is shown to the agent.
 set -euo pipefail
 
-cmd=$(jq -r '.tool_input.command // ""')
+# The command may arrive as a string or as a list of arguments.
+cmd=$(jq -r '.tool_input.command // "" | if type == "array" then join(" ") else . end')
 
 # A tripwire, not a complete list. Permissions, git and CI are the other layers.
 patterns=(

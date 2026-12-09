@@ -25,10 +25,10 @@ The kit installs into any local folder, and the project can then be pushed to Gi
 From inside a new or existing project folder:
 
 ```bash
-git clone --depth 1 <kit-repo-url> /tmp/aidw && /tmp/aidw/install.sh . && rm -rf /tmp/aidw
+git clone --depth 1 <kit-repo-url> /tmp/aidw && /tmp/aidw/install.sh . --agent claude && rm -rf /tmp/aidw
 ```
 
-Then follow [Phase 0](#phase-0-set-up-the-repository-once).
+Use `--agent codex` for Codex. Then follow [Phase 0](#phase-0-set-up-the-repository-once).
 
 ## What is in the kit
 
@@ -43,22 +43,27 @@ ai-dev-workflow/
     core/                            works with any agent
       AGENTS.md                      instructions every agent reads
       .gitignore                     keeps secrets and build files out of git
-      docs/agents/reviewer.md        reviewer instructions
       docs/prd/                      PRDs
       docs/decisions/                decision records
       docs/learning-log.md           lessons learned
       issues/  issues/done/          slices, open and finished
       scripts/check.sh               all quality checks, defined once
-      scripts/afk-once.sh            runs one unattended slice
       scripts/agent-hooks/           command guard, edit check, stop check
     adapters/
       claude/                        Claude Code wiring
         CLAUDE.md                    imports AGENTS.md
         .claude/settings.json        permissions and hook registration
-        .claude/agents/reviewer.md   registers the reviewer agent
+        .claude/agents/explorer.md   explorer subagent
+        .claude/agents/reviewer.md   reviewer subagent
+      codex/                         Codex wiring (Codex reads AGENTS.md natively)
+        .codex/config.toml           sandbox, approvals, subagent limits
+        .codex/hooks.json            hook registration
+        .codex/rules/default.rules   command rules
+        .codex/agents/explorer.toml  explorer subagent
+        .codex/agents/reviewer.toml  reviewer subagent
 ```
 
-**Core and adapters.** The core is everything that stays the same whatever agent is used: the instructions, the review checklist, the hook logic, the scripts and the folders. An adapter is the thin layer of files one agent needs in its own format and location. Adapters hold no logic; they point to the core. Adding an agent means adding an adapter folder, without changing the core.
+**Core and adapters.** The core is everything that stays the same whatever agent is used: the instructions, the hook logic, the scripts and the folders. An adapter is the layer of files one agent needs in its own format and location: settings, hook registration and the subagent definitions. Each adapter holds the full subagent instructions in its own format, because each agent expects its subagents in a fixed place. Adding an agent means adding an adapter folder, without changing the core.
 
 **CI is not an adapter.** All checks live in `scripts/check.sh`. A CI file only tells the host platform to run that script on a clean machine, so the kit ships one short example per platform in `ci-examples/`, copied into the project when its remote is chosen.
 
@@ -71,9 +76,9 @@ ai-dev-workflow/
 | git | Version control | Usually preinstalled |
 | uv | Python packages and environments | [docs.astral.sh/uv](https://docs.astral.sh/uv/) |
 | jq | Lets the hook scripts read JSON | `brew install jq` (macOS) or your package manager |
-| Claude Code | The coding agent | [docs.claude.com](https://docs.claude.com) |
+| Claude Code or Codex | The coding agent | [docs.claude.com](https://docs.claude.com) or [developers.openai.com/codex](https://developers.openai.com/codex) |
 
-Install the workflow skills (`grill-me`, `write-a-prd`, `prd-to-issues`, `tdd`, `handoff`) from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) by copying their folders into `~/.claude/skills/`. Read each before first use. The names follow the 2026 version of that repository; check it for renames.
+Install the workflow skills (`grill-me`, `write-a-prd`, `prd-to-issues`, `tdd`, `handoff`) from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) by copying their folders into `~/.claude/skills/` (Claude Code) or the project's `.agents/skills/` (Codex). Read each before first use. The names follow the 2026 version of that repository; check it for renames.
 
 ### Into a project
 
@@ -87,14 +92,14 @@ git clone --depth 1 <kit-repo-url> /tmp/aidw && /tmp/aidw/install.sh . && rm -rf
 | Option | Effect |
 | --- | --- |
 | `TARGET_DIR` | Folder to install into. Created if missing. Default: the current folder |
-| `--agent claude` | Agent adapter to install. Default: `claude`. `none` installs the core only |
+| `--agent claude\|codex` | Agent adapter to install. Default: `claude`. `none` installs the core only |
 | `--dry-run` | Lists what would be copied and skipped; changes nothing |
 
 The installer copies the core and the chosen adapter, never overwrites an existing file, lists every file it skipped, makes the scripts executable, and runs `git init -b main` if the folder is not yet a repository.
 
 ### Existing repositories
 
-Run with `--dry-run` first. Files the repository already has (commonly `.gitignore`, `AGENTS.md` or `.claude/settings.json`) are skipped; merge the kit's version into them by hand. The kit's files can be read in the kit repository on the git host.
+Run with `--dry-run` first. Files the repository already has (commonly `.gitignore`, `AGENTS.md`, `.claude/settings.json` or `.codex/config.toml`) are skipped; merge the kit's version into them by hand. The kit's files can be read in the kit repository on the git host.
 
 ### Choosing a remote
 
@@ -145,13 +150,13 @@ When unsure, size up. Complexity found mid-job moves the job up a size, never do
 
 The harness has five layers, strictest first. Each layer catches what the one before it misses; no single layer is trusted alone.
 
-| Layer | Job | Claude Code implementation |
-| --- | --- | --- |
-| 1. Permissions | Decide what the agent may do at all | Allow and deny lists in `.claude/settings.json` |
-| 2. Hooks | Run deterministic checks every time, whatever the model decides | `scripts/agent-hooks/`, registered in `.claude/settings.json` |
-| 3. Git | Make every change reversible | Branch per PRD, commit per slice, unattended work only on branches |
-| 4. Tests and CI | Prove the code works on a clean machine | `scripts/check.sh`, run by the stop check and by CI |
-| 5. The developer | Judge direction and design | The gates in Phases 1, 2, 3 and 5 |
+| Layer | Job | Claude Code | Codex |
+| --- | --- | --- | --- |
+| 1. Permissions | Decide what the agent may do at all | Allow and deny lists in `.claude/settings.json` | Sandbox and approvals in `.codex/config.toml`; command rules in `.codex/rules/` |
+| 2. Hooks | Run deterministic checks every time, whatever the model decides | `scripts/agent-hooks/`, registered in `.claude/settings.json` | `scripts/agent-hooks/`, registered in `.codex/hooks.json` |
+| 3. Git | Make every change reversible | Branch per PRD, commit per slice | Same |
+| 4. Tests and CI | Prove the code works on a clean machine | `scripts/check.sh`, run by the stop check and by CI | Same |
+| 5. The developer | Judge direction and design | The gates in Phases 1, 2, 3 and 5 | Same |
 
 CI is the only automated layer outside the agent's reach, so it is the final authority on whether code is ready to merge.
 
@@ -162,27 +167,40 @@ Rule of thumb: use permissions for fixed rules ("never read `.env`") and hooks f
 | Hook | Script | Fires | Purpose |
 | --- | --- | --- | --- |
 | Command guard | `block-dangerous.sh` | Before any shell command | Blocks destructive commands such as `rm -rf`, force push, `git reset --hard` and `DROP TABLE` |
-| Edit check | `lint-on-edit.sh` | After each file edit | Lints, auto-fixes and formats the changed file; reports remaining errors so the agent fixes them while it has the context |
+| Edit check | `lint-on-edit.sh` | After each file edit | Lints, auto-fixes and formats the changed files; reports remaining errors so the agent fixes them while it has the context |
 | Stop check | `checks-before-stop.sh` | When the agent tries to finish | Runs `scripts/check.sh`; on failure, sends the agent back to fix it |
 
 A hook blocks an action by exiting with code 2; its message is shown to the agent. The stop check lets the agent stop after one failed retry, so it never loops forever; CI and review catch what remains.
 
+The same three scripts serve both agents. Both send the pending command as `tool_input.command` and the stop loop guard as `stop_hook_active`. For edits, Claude Code sends `tool_input.file_path`, while Codex sends an `apply_patch` patch; the edit check reads the file names from either. Codex runs project hooks only after the developer has reviewed and trusted them with `/hooks`, and again after any change to them.
+
 ### Permissions (Claude Code)
 
-- **Allow** lists commands the agent runs without asking: the quality checks and local git. Unattended runs depend on this list, because no one is there to approve.
+- **Allow** lists commands the agent runs without asking: the quality checks and local git.
 - **Deny** always wins over allow. The agent cannot read `.env` files or `secrets/`, push code, or fetch from the internet through the shell. Pushing is done by the developer in Phase 5.
 - Anything in neither list prompts for approval. When a prompt keeps recurring for a safe command, add it to allow.
 
+### Permissions (Codex)
+
+- **Sandbox:** `workspace-write`. The agent edits files inside the project only. The sandbox keeps `.git`, `.codex` and `.agents` read-only, so the agent cannot change its own settings, rules, hooks or skills, and each commit asks the developer for approval.
+- **Network:** off for agent commands. The developer installs packages (`uv sync`).
+- **Approvals:** `on-request`. Anything that needs to leave the sandbox asks the developer first.
+- **Command rules:** `git push`, `curl` and `wget` are forbidden; `git reset`, `git clean` and `git rebase` prompt every time. Test a rule with `codex execpolicy check`.
+- **Secrets:** `config.toml` carries a commented-out permission profile that denies reads of `.env` files and `secrets/`. Permission profiles are a Codex beta feature; check the current documentation before enabling it.
+- Codex loads project settings, rules and hooks only once the project is trusted.
+
 ### Agents within the agent
 
-| Agent | Used in | Why |
-| --- | --- | --- |
-| Explorer | Phase 1, and whenever a lot of code must be read | Reads widely and returns a summary, keeping the main session's context clean. Built into Claude Code as Explore |
-| Reviewer | Phase 5 | Fresh context and read-only tools. It never saw the reasoning behind the code, so it judges the diff only against the PRD and `AGENTS.md`. Instructions: `docs/agents/reviewer.md` |
+Both subagents are defined in each adapter, so every project has the same two whatever the agent.
 
-### Unattended (AFK) work
+| Agent | Used in | Why | Defined in |
+| --- | --- | --- | --- |
+| Explorer | Phase 1, and whenever a lot of code must be read | Reads widely and returns a summary, keeping the main session's context clean | `.claude/agents/explorer.md`, `.codex/agents/explorer.toml` |
+| Reviewer | Phase 5 | Fresh context; instructed never to edit. It never saw the reasoning behind the code, so it judges the change only against the PRD and `AGENTS.md` | `.claude/agents/reviewer.md`, `.codex/agents/reviewer.toml` |
 
-`scripts/afk-once.sh` runs one AFK slice and stops. It refuses to run on `main` or with uncommitted changes, and it uses the same permissions and hooks as supervised work. Never switch permission checks off (for example Claude Code's `--dangerously-skip-permissions`) on a personal or work machine; if that is ever needed, run it inside a container.
+The two definitions of each subagent carry the same instructions. When changing one, change the other in the kit. For a more independent review, set the reviewer to a different model from the one that writes the code (the `model` setting in either file).
+
+Claude Code enforces each subagent's tool list, so neither can edit files. Codex subagents inherit the main session's sandbox, approvals and model provider, and a custom agent file can change only the model and reasoning effort; there, the instructions forbid edits, and any change would show in the diff at review.
 
 ## The phases
 
@@ -197,7 +215,7 @@ flowchart LR
     P5 --> P6[6 Ship and record]
 ```
 
-Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 3 and 5 end at an approval gate. Start each phase in a fresh session (`/clear` in Claude Code), because the file from the previous phase carries everything the next one needs.
+Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 3 and 5 end at an approval gate. Every slice is built in a session the developer starts and watches. Start each phase in a fresh session (`/clear` in Claude Code, `/new` in Codex), because the file from the previous phase carries everything the next one needs.
 
 ### Phase 0: Set up the repository (once)
 
@@ -209,6 +227,7 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
     4. Write the Principles section of `AGENTS.md` (the constitution, below), then the Structure section.
     5. Read every hook, setting and script, and adjust it to the project.
     6. Choose the remote, add CI and protect `main` ([Choosing a remote](#choosing-a-remote)).
+    7. Codex only: trust the project, then review and trust the hooks with `/hooks`.
 - **Output:** a repository where the hooks fire, CI runs and `AGENTS.md` is complete.
 - **Gate:** make a trivial change and confirm the edit check, the stop check and CI all run.
 
@@ -217,7 +236,7 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
 ### Phase 1: Grill
 
 - **Purpose:** agree what to build before anything is written down.
-- **Steps:** run `grill-me` with a one-paragraph description. The agent asks one question at a time, recommends an answer, and reads the code through the explorer instead of asking where it can. Challenge any recommendation you do not understand.
+- **Steps:** run `grill-me` with a one-paragraph description. The agent asks one question at a time, recommends an answer, and reads the code through the explorer subagent instead of asking where it can. Challenge any recommendation you do not understand.
 - **Output:** a shared understanding in the session.
 - **Gate:** you can state the problem, the scope and what is out of scope in three sentences.
 
@@ -231,11 +250,9 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
 ### Phase 3: Slice
 
 - **Purpose:** break the PRD into units an agent can finish in one session.
-- **Steps:** in a new session, run `prd-to-issues` on the PRD. Each slice is a thin vertical path through every layer, saved as `issues/NNN-short-title.md` with acceptance criteria, blockers, the user stories it covers and one tag:
-    - **HITL** (human in the loop): needs a decision on design, security, data model or anything irreversible.
-    - **AFK** (away from keyboard): clear enough to build and verify unattended.
+- **Steps:** in a new session, run `prd-to-issues` on the PRD. Each slice is a thin vertical path through every layer, saved as `issues/NNN-short-title.md` with acceptance criteria, blockers and the user stories it covers. If the skill adds HITL or AFK tags, remove them: every slice is supervised.
 - **Output:** the issue files.
-- **Gate:** the slices and tags are approved. When in doubt, tag HITL.
+- **Gate:** the slices are approved.
 
 ### Phase 4: Implement
 
@@ -246,8 +263,7 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
     3. The edit check runs on every edit; the stop check blocks finishing until all checks pass.
     4. One commit per slice, stating what changed and why. The issue file moves to `issues/done/`.
     5. If a session grows long before the slice is done, run `handoff` and continue in a fresh session.
-- **HITL slices:** the developer watches and answers questions as they arise.
-- **AFK slices:** run `scripts/afk-once.sh`, which hands the agent the next ready AFK issue. Run it once per slice and review the commit before running it again.
+- **Supervision:** the developer starts each slice, watches the session and answers questions as they arise.
 - **Output:** commits on the branch, one per slice.
 
 ### Phase 5: Review and QA
@@ -255,7 +271,7 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every PRD. Phases 1, 2, 
 - **Purpose:** check the work against the PRD with fresh eyes, then by hand.
 - **Steps:**
     1. Push the branch and open a pull request. CI must pass before any review starts.
-    2. Ask the reviewer agent to review the branch against the PRD.
+    2. Ask the reviewer subagent to review the branch against the PRD.
     3. Test the feature by hand against each user story.
     4. Each gap becomes a new issue file and returns to Phase 4.
 - **Output:** a pull request with passing CI and no open findings.
@@ -300,27 +316,28 @@ Run `scripts/check.sh` by hand at any time.
 | File | Purpose | Edit per project? |
 | --- | --- | --- |
 | `AGENTS.md` | Principles, commands, working rules, structure, gotchas | Yes, always |
-| `docs/agents/reviewer.md` | What the reviewer checks and how it reports | Rarely |
 | `docs/learning-log.md` | Lessons learned | Yes, in Phase 6 |
 | `scripts/check.sh` | The four checks | Only when the tools change |
-| `scripts/afk-once.sh` | One unattended slice | Rarely |
 | `scripts/agent-hooks/block-dangerous.sh` | Blocked command patterns | Add patterns as needed |
 | `scripts/agent-hooks/lint-on-edit.sh` | Edit check | When adding languages |
 | `scripts/agent-hooks/checks-before-stop.sh` | Stop check | Rarely |
 | `.gitignore` | Keeps secrets and build files out of git | As needed |
 | `CLAUDE.md` | Imports `AGENTS.md` for Claude Code | Only for Claude-only notes |
 | `.claude/settings.json` | Permissions and hook registration | When a safe command keeps prompting |
-| `.claude/agents/reviewer.md` | Registers the reviewer agent with Claude Code | No |
+| `.claude/agents/explorer.md`, `.claude/agents/reviewer.md` | Explorer and reviewer subagents for Claude Code | Rarely |
+| `.codex/config.toml` | Codex sandbox, approvals and subagent limits | Rarely |
+| `.codex/hooks.json` | Registers the three hooks with Codex | No |
+| `.codex/rules/default.rules` | Codex command rules | When a command needs blocking or a prompt |
+| `.codex/agents/explorer.toml`, `.codex/agents/reviewer.toml` | Explorer and reviewer subagents for Codex | To set the reviewer's model |
 
 ## Adding another agent
 
 1. Create `kit/adapters/<agent>/`.
 2. Add the file that makes the agent read `AGENTS.md`, if it does not read it natively.
-3. Register the three hook scripts with the agent's hook system, if it has one. The scripts read the JSON format Claude Code sends (`tool_input.command`, `tool_input.file_path`, `stop_hook_active`); write a short wrapper if the agent sends different fields.
+3. Register the three hook scripts with the agent's hook system, if it has one. The scripts read `tool_input.command`, `tool_input.file_path` or an `apply_patch` patch, and `stop_hook_active`; write a short wrapper if the agent sends different fields.
 4. Translate the allow and deny lists into the agent's permission or sandbox settings.
-5. Register the reviewer so it reads `docs/agents/reviewer.md`.
-6. Add the agent to the `case` block in `scripts/afk-once.sh` (Codex is already there).
-7. Install with `--agent <agent>` and run the Phase 0 gate.
+5. Define the explorer and reviewer subagents in the agent's own format, copying the instructions from an existing adapter.
+6. Install with `--agent <agent>` and run the Phase 0 gate.
 
 ## Troubleshooting
 
@@ -329,7 +346,8 @@ Run `scripts/check.sh` by hand at any time.
 | Hooks never fire | Scripts not executable, or `jq` missing | `chmod +x scripts/*.sh scripts/agent-hooks/*.sh`; install `jq` |
 | Every hook fails with "command not found" | `uv` not on the path the agent uses | Install uv for the user running the agent; restart the agent |
 | Tests fail with `ModuleNotFoundError` | Project is not a package, so tests cannot import the code | Use `uv init --package` (a `src/` layout), or set `pythonpath = ["."]` under `[tool.pytest.ini_options]` in `pyproject.toml` |
-| AFK run stalls or stops early | A command it needs is not in the allow list | Read the output, then add the command to allow if it is safe |
+| Codex hooks never fire | Project or hooks not yet trusted | Trust the project, then review and trust the hooks with `/hooks` |
+| Codex commands fail with network errors | Network is off in the sandbox | Run `uv sync` yourself before the session |
 | The agent stops with failing checks | The stop check's loop guard allowed the stop after one retry | Read the failures; fix in a new session, or turn the gap into an issue |
 | CI fails on `uv sync --locked` | `uv.lock` is out of date | Run `uv lock` and commit the lock file |
 
@@ -344,19 +362,18 @@ Run `scripts/check.sh` by hand at any time.
 
 - [ ] `grill-me` run until problem, scope and out of scope can be stated
 - [ ] `write-a-prd` saved to `docs/prd/` and approved
-- [ ] `prd-to-issues` saved to `issues/`; slices and HITL/AFK tags approved
+- [ ] `prd-to-issues` saved to `issues/`; slices approved
 
 **Phase 4 (per slice, fresh session)**
 
 - [ ] Agent read `AGENTS.md`, the PRD and the issue
 - [ ] Built with `tdd`; stop check passed
 - [ ] One commit; issue moved to `issues/done/`
-- [ ] AFK slices: `scripts/afk-once.sh`, commit reviewed before the next run
 
 **Phase 5**
 
 - [ ] Branch pushed, pull request open, CI passing
-- [ ] Reviewer agent run; blockers turned into new issues and fixed
+- [ ] Reviewer subagent run; blockers turned into new issues and fixed
 - [ ] Each user story tested by hand
 
 **Phase 6**
@@ -374,18 +391,18 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 | Idea | Revisit when |
 | --- | --- |
 | Superpowers in place of Matt Pocock's skills | One PRD is finished end to end; trial it on the next project and compare |
-| Parallel agents for independent slices | Single-slice AFK runs are reliable and slices rarely touch the same files |
-| Looping AFK runs, with no review between slices | Several AFK slices in a row pass review with no findings |
 | Pre-commit hooks | Code is being written by hand as well as by the agent |
-| Notification hook | Waiting on HITL questions becomes a bottleneck |
-| Codex adapter | A project needs Codex; the core and `afk-once.sh` already support it |
-| Full instruction copies per agent (Spec Kit style) in place of pointer files | More than one agent adapter exists |
+| Notification hook | Waiting for the agent's questions becomes a bottleneck |
 | Packaging the installer as a Python tool run with `uvx` | Several people install the kit regularly |
 
 ### Change log
 
 | Date | Change | Why |
 | --- | --- | --- |
+| 8 Dec 2026 | Codex adapter: sandbox and approvals, command rules, hook registration, explorer and reviewer subagents. Edit check reads Codex patches | First project on Codex |
+| 8 Dec 2026 | `AGENTS.md` template gains an Approved documents section | Projects with design documents need Codex to find them |
+| 8 Dec 2026 | Explorer and reviewer defined in every adapter, with full instructions in each; `docs/agents/` removed | Each agent expects subagents in its own location and format |
+| 8 Dec 2026 | Unattended (AFK) work removed: `afk-once.sh`, HITL/AFK slice tags and all references | Every slice is run and watched by the developer; simpler |
 | 13 Nov 2026 | Kit repository with `install.sh`, `scripts/check.sh` and CI examples for GitHub and Azure DevOps | Install locally, push to any git host |
 | 13 Nov 2026 | Neutral wording; core and adapter split | Shareable with colleagues; usable with agents other than Claude Code |
 | 13 Nov 2026 | Version 1 | First defined workflow |
@@ -396,3 +413,4 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 - [Matt Pocock's skills](https://github.com/mattpocock/skills)
 - [GitHub Spec Kit](https://github.com/github/spec-kit)
 - [Superpowers](https://github.com/obra/superpowers)
+- [Codex hooks](https://developers.openai.com/codex/hooks), [rules](https://developers.openai.com/codex/rules) and [subagents](https://developers.openai.com/codex/subagents)

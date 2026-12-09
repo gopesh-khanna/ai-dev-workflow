@@ -1,0 +1,29 @@
+# Codex project settings. Codex loads this file only once the project is trusted.
+# Under workspace-write, Codex keeps .codex/ read-only to the agent, so it cannot
+# loosen these settings, its rules or its hooks.
+
+# Edit files inside the project; everything else is read-only.
+sandbox_mode = "workspace-write"
+
+# Ask the developer before running anything outside the sandbox.
+approval_policy = "on-request"
+
+[sandbox_workspace_write]
+# No internet from agent commands. The developer installs packages (uv sync).
+network_access = false
+
+[agents]
+# Subagents (explorer, reviewer) cannot start further subagents.
+max_depth = 1
+
+# Optional: deny reads of secrets. Permission profiles are a Codex beta feature;
+# check the current Codex permissions documentation before enabling this block.
+# default_permissions = "project"
+#
+# [permissions.project]
+# extends = ":workspace"
+#
+# [permissions.project.filesystem.":workspace_roots"]
+# "." = "write"
+# "**/*.env" = "deny"
+# "secrets" = "deny"

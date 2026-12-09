@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop check: runs scripts/check.sh when the agent tries to finish.
 # Exit code 2 refuses the stop and sends the failures back, so the agent keeps fixing.
-# Input on stdin, e.g. {"stop_hook_active": false}
+# Input on stdin, e.g. {"stop_hook_active": false} (same field in Claude Code and Codex).
 set -uo pipefail
 
 input=$(cat)
