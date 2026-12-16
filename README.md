@@ -40,7 +40,7 @@ ai-dev-workflow/
     github-ci.yml                    CI for GitHub Actions
     azure-pipelines.yml              CI for Azure Pipelines
   skills/                            workflow skills; copy into each agent's skills folder
-    brainstorm/ to-spec/ to-tickets/ tdd/ handoff/
+    brainstorm/ to-spec/ to-tickets/ implement/ tdd/ handoff/
     LICENSE  NOTICE.md               source, licence and changes
   kit/
     core/                            works with any agent
@@ -81,7 +81,7 @@ ai-dev-workflow/
 | jq | Lets the hook scripts read JSON | `brew install jq` (macOS) or your package manager |
 | Claude Code or Codex | The coding agent | [docs.claude.com](https://docs.claude.com) or [developers.openai.com/codex](https://developers.openai.com/codex) |
 
-Copy the workflow skills from this repository's `skills/` folder (`brainstorm`, `to-spec`, `to-tickets`, `tdd`, `handoff`) into `~/.claude/skills/` (Claude Code) or the project's `.agents/skills/` (Codex). They are adapted from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) to write to `docs/spec/` and `tickets/`; `skills/NOTICE.md` lists the changes. Read each before first use.
+Copy the workflow skills from this repository's `skills/` folder (`brainstorm`, `to-spec`, `to-tickets`, `implement`, `tdd`, `handoff`) into `~/.claude/skills/` (Claude Code) or the project's `.agents/skills/` (Codex). They are adapted from [github.com/mattpocock/skills](https://github.com/mattpocock/skills) to write to `docs/spec/` and `tickets/`; `skills/NOTICE.md` lists the changes. Read each before first use.
 
 ### Into a project
 
@@ -262,10 +262,12 @@ Phase 0 runs once per repository; Phases 1 to 6 run for every spec. Phases 1, 2,
 - **Purpose:** build one slice at a time, with proof.
 - **Steps:**
     1. Create a branch for the spec if none exists.
-    2. One ticket per session. The agent reads `AGENTS.md`, the spec and the ticket, then builds with `tdd`: a failing test, the code to pass it, then tidy-up.
-    3. The edit check runs on every edit; the stop check blocks finishing until all checks pass.
-    4. One commit per ticket, stating what changed and why. The ticket file moves to `tickets/done/`.
-    5. If a session grows long before the ticket is done, run `handoff` and continue in a fresh session.
+    2. One ticket per session: run `implement` with the ticket. It reads the ticket, its spec and the relevant approved documents, and stops if a blocker is not done, the slice is not approved or the branch is `main`.
+    3. Approve the tests it proposes, one per acceptance criterion, and the seam each tests at.
+    4. It builds with `tdd`: a failing test, the code to pass it, then the next. The edit check runs on every edit; the stop check blocks finishing until all checks pass.
+    5. It ticks the proven acceptance criteria, moves the ticket to `tickets/done/` and makes one commit, stating what changed and why. Human testing and Sign-off wait for Phase 5.
+    6. If a session grows long before the ticket is done, `implement` runs `handoff` to continue in a fresh session.
+- **Review:** runs once per branch in Phase 5, not per ticket, so each ticket session stays short.
 - **Supervision:** the developer starts each ticket, watches the session and answers questions as they arise.
 - **Output:** commits on the branch, one per ticket.
 
@@ -369,8 +371,8 @@ Run `scripts/check.sh` by hand at any time.
 
 **Phase 4 (per slice, fresh session)**
 
-- [ ] Agent read `AGENTS.md`, the spec and the ticket
-- [ ] Built with `tdd`; stop check passed
+- [ ] `implement` run with the ticket; proposed tests and seams approved
+- [ ] Built with `tdd`; stop check passed; acceptance criteria ticked
 - [ ] One commit; ticket moved to `tickets/done/`
 
 **Phase 5**
@@ -402,6 +404,7 @@ Change the workflow only after using it, and one thing at a time, so the effect 
 
 | Date | Change | Why |
 | --- | --- | --- |
+| 16 Dec 2026 | `implement` skill added in `skills/`, adapted to `tickets/` and the harness; `AGENTS.md` points to it for building tickets | Phase 4 gets one entry point like the other phases; the per-ticket procedure lives in one file |
 | 9 Dec 2026 | `docs/prd/` renamed `docs/spec/`, `issues/` renamed `tickets/`; PRD and issue renamed spec and ticket throughout | Clearer names; tickets are local files, not tracker issues |
 | 9 Dec 2026 | Workflow skills added in `skills/`: `brainstorm`, `to-spec`, `to-tickets` adapted to the kit's folders, `tdd` and `handoff` unchanged | Skills write where the kit expects, with sources and sign-offs |
 | 8 Dec 2026 | Codex adapter: sandbox and approvals, command rules, hook registration, explorer and reviewer subagents. Edit check reads Codex patches | First project on Codex |
