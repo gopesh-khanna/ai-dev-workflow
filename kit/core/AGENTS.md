@@ -21,10 +21,8 @@ Non-negotiable. Every spec, ticket and review is checked against these.
 
 ## How we work
 - Specs live in docs/spec/. Tickets live in tickets/; finished tickets move to tickets/done/.
-- Work on one ticket per session. Read the ticket and its spec before starting.
-- Build with test-driven development: failing test, code to pass it, tidy up.
-- Run scripts/check.sh before committing. One commit per ticket.
-  Commit message: what changed, why, and any decision made.
+- Build tickets with the implement skill: one ticket per session, test-first,
+  scripts/check.sh passing, one commit per ticket, ticket moved to tickets/done/.
 - Never push, merge or change branch protection. The developer does that.
 - Use the explorer subagent when a task needs many files read; work from its summary.
 - Use the reviewer subagent when the developer asks for a review. Report its findings unchanged.
